@@ -13,6 +13,11 @@
       "env_scoped": true
     },
     {
+      "tf_key": "composer_project_number",
+      "gh_name": "COMPOSER_PROJECT_NUMBER",
+      "env_scoped": true
+    },
+    {
       "tf_key": "composer_project_name",
       "gh_name": "COMPOSER_PROJECT_NAME",
       "env_scoped": true
@@ -35,6 +40,11 @@
     {
       "tf_key": "artifact_registry_project_id",
       "gh_name": "ARTIFACT_REGISTRY_PROJECT_ID",
+      "env_scoped": true
+    },
+    {
+      "tf_key": "artifact_registry_project_number",
+      "gh_name": "ARTIFACT_REGISTRY_PROJECT_NUMBER",
       "env_scoped": true
     }
   ]
