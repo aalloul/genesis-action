@@ -23,6 +23,11 @@
       "env_scoped": true
     },
     {
+      "tf_key": "bigquery_project_number",
+      "gh_name": "BIGQUERY_PROJECT_NUMBER",
+      "env_scoped": true
+    },
+    {
       "tf_key": "bigquery_project_name",
       "gh_name": "BIGQUERY_PROJECT_NAME",
       "env_scoped": true
