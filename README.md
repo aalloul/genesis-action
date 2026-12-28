@@ -141,14 +141,15 @@ The job must check out the repository with `fetch-depth: 0` and have `contents: 
 | Input | Required | Default | Description |
 |---|---|---|---|
 | `github_token` | ✅ | — | Token with `contents: write` (e.g. `${{ secrets.GITHUB_TOKEN }}`) |
-| `config_file` | ❌ | bundled config | Base semantic-release config. A `.releaserc*` in the calling repo still takes precedence. It must keep an `@semantic-release/exec` step writing the next version to `.next-version` |
+| `config_file` | ❌ | bundled config | Base semantic-release config. A `.releaserc*` in the calling repo still takes precedence. It must keep an `@semantic-release/exec` step writing the next version to `.next-version`, in `verifyReleaseCmd` for `dry_run` to work |
+| `dry_run` | ❌ | `false` | Only compute the next version: no tag, no GitHub Release. Also works on `pull_request` events |
 
 ### Outputs
 
 | Output | Description |
 |---|---|
-| `version` | Computed version, e.g. `v1.2.0` or `v1.2.0-rc.1` (empty when nothing was released) |
-| `released` | `"true"` when a release was published, `"false"` otherwise |
+| `version` | Computed version, e.g. `v1.2.0` or `v1.2.0-rc.1` (empty when there is nothing to release) |
+| `released` | `"true"` when a release was published, `"false"` otherwise (always in a dry run) |
 
 ---
 
