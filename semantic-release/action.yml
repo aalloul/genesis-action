@@ -19,12 +19,20 @@ inputs:
     required: false
     default: ""
 
+  dry_run:
+    description: >
+      If true, only computes the next version: no tag and no GitHub Release. Also works on `pull_request` events,
+      which semantic-release ignores otherwise. `released` is then always "false". With a `config_file` or a
+      `.releaserc*`, `.next-version` must be written by `verifyReleaseCmd`: `prepareCmd` does not run in a dry run.
+    required: false
+    default: "false"
+
 outputs:
   version:
     description: 'Computed semver string (e.g. "v1.2.0" or "v1.2.0-rc.1")'
     value: ${{ steps.release.outputs.version }}
   released:
-    description: '"true" when a release was published, "false" otherwise'
+    description: '"true" when a release was published, "false" otherwise (always "false" in a dry run)'
     value: ${{ steps.release.outputs.released }}
 
 runs:
@@ -52,13 +60,27 @@ runs:
         GITHUB_TOKEN: ${{ inputs.github_token }}
         CONFIG_FILE: ${{ inputs.config_file }}
         DEFAULT_CONFIG_FILE: ${{ github.action_path }}/releaserc.json
+        DRY_RUN: ${{ inputs.dry_run }}
       run: |
-        npx semantic-release --extends "${CONFIG_FILE:-$DEFAULT_CONFIG_FILE}"
+        ARGS=(--extends "${CONFIG_FILE:-$DEFAULT_CONFIG_FILE}")
+        if [ "$DRY_RUN" = "true" ]; then
+          # --no-ci: semantic-release does nothing on a pull request otherwise
+          ARGS+=(--dry-run --no-ci)
+          # On a pull request, GITHUB_REF is refs/pull/<number>/merge, which is not a branch
+          if [ -n "${GITHUB_HEAD_REF:-}" ]; then
+            export GITHUB_REF="refs/heads/$GITHUB_HEAD_REF"
+          fi
+        fi
+        npx semantic-release "${ARGS[@]}"
 
         VERSION=$(cat .next-version 2>/dev/null || echo "")
         rm -f .next-version
 
-        if [ -n "$VERSION" ]; then
+        if [ -n "$VERSION" ] && [ "$DRY_RUN" = "true" ]; then
+          echo "version=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "released=false"    >> "$GITHUB_OUTPUT"
+          echo "ℹ️  Next version: $VERSION (dry run, nothing released)"
+        elif [ -n "$VERSION" ]; then
           echo "version=v$VERSION" >> "$GITHUB_OUTPUT"
           echo "released=true"    >> "$GITHUB_OUTPUT"
           echo "✅ Released: $VERSION"
