@@ -72,8 +72,8 @@ These are the keys the action looks for inside the merged `env_vars`/`secrets` o
 | `ORGANIZATION_NAME` | — | Full organisation name (used for display purposes). |
 | `ORGANIZATION_ID` | — | GCP organisation ID. |
 | `REPO_ADMIN_TOKEN` | — | GitHub Personal Access Token used to create/update GitHub Actions variables and secrets after apply. Required if `run_terraform_apply` is `true`. See [required PAT permissions](#required-pat-permissions) below. |
-| `GHCR_TOKEN` | `github.token` | GitHub token with `packages:read`. Used to pull the genesis-api image from GHCR. |
-| `USERNAME` | `github.actor` | GitHub username associated with `GHCR_TOKEN`. |
+| `GENESIS_API_ACCESS` | — | **Required.** GitHub token with `packages:read` on the genesis-api image. Only used to pull it from GHCR. |
+| `USERNAME` | `github.actor` | GitHub username associated with `GENESIS_API_ACCESS`. |
 | `GITHUB_REPO_NAME` | — | Name of the repo where environment variables & secrets will be stored. If omitted, read from the Terraform output key `github_repo_name`; if that output doesn't exist either (e.g. `create-basic-infra`, which doesn't create a repo), falls back to the repo the action is running in. |
 | `TERRAFORM_OUTPUT_DIR` | `terraform_output_dir` | Directory (relative to repo root) where generated Terraform files are written. |
 | `TERRAFORM_VERSION` | `1.17.3` | Terraform version to install. |
@@ -133,7 +133,7 @@ The target GitHub environment (matching the `ENVIRONMENT` key) must already exis
 ## What the action does
 
 1. Resolves configuration by merging `env_vars` and `secrets`, validating required keys, and masking secret values in logs.
-2. Logs in to GHCR using the `GHCR_TOKEN`/`USERNAME` keys.
+2. Logs in to GHCR using the `GENESIS_API_ACCESS`/`USERNAME` keys, and out once the image is pulled.
 3. Runs the `genesis-api` Docker image, which generates Terraform files from `genesis_config.yml` into `TERRAFORM_OUTPUT_DIR`.
 4. Optionally uploads the generated files as a workflow artifact (`debug: true`).
 5. Runs `terraform init`, `terraform validate`, and `terraform plan`.

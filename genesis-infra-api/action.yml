@@ -72,7 +72,6 @@ runs:
       env:
         ENV_VARS_JSON: ${{ inputs.env_vars }}
         SECRETS_JSON: ${{ inputs.secrets }}
-        DEFAULT_GENESIS_API_ACCESS: "someVal"
         DEFAULT_USERNAME: ${{ github.actor }}
         DEFAULT_TERRAFORM_OUTPUT_DIR: ${{ github.actor }}
         DEFAULT_TERRAFORM_VERSION: 1.17.3
@@ -99,18 +98,20 @@ runs:
           FOLDER_ID CLOUD_PROVIDER GCP_REGION GCP_ZONE ORGANIZATION_SHORT_NAME
           GCP_PROJECT_ID IMPERSONATE_SERVICE_ACCOUNT BILLING_ACCOUNT GCP_SEED_PROJECT SEED_PROJECT_ID
           GCP_SERVICE_ACCOUNT GCP_WORKLOAD_IDENTITY_PROVIDER VPCSC_PERIMETER_NAME ENVIRONMENT TERRAFORM_BUCKET 
-          ORGANIZATION_ID REPO_ADMIN_TOKEN GENESIS_API_ACCESS ORGANIZATION_NAME
+          ORGANIZATION_ID ORGANIZATION_NAME
         )
         for key in "${known_keys[@]}"; do
           declare "$key=$(get "$key")"
         done
 
-        GENESIS_API_ACCESS="$(get GENESIS_API_ACCESS)"; GENESIS_API_ACCESS="${GENESIS_API_ACCESS:-$DEFAULT_GENESIS_API_ACCESS}"
         USERNAME="$(get USERNAME)"; USERNAME="${USERNAME:-$DEFAULT_USERNAME}"
         GITHUB_REPO_NAME="$(get GITHUB_REPO_NAME)"
         TERRAFORM_OUTPUT_DIR="$(get TERRAFORM_OUTPUT_DIR)"; TERRAFORM_OUTPUT_DIR="${TERRAFORM_OUTPUT_DIR:-$DEFAULT_TERRAFORM_OUTPUT_DIR}"
         TERRAFORM_VERSION="$(get TERRAFORM_VERSION)"; TERRAFORM_VERSION="${TERRAFORM_VERSION:-$DEFAULT_TERRAFORM_VERSION}"
-        optional_keys=(GENESIS_API_ACCESS USERNAME GITHUB_REPO_NAME TERRAFORM_OUTPUT_DIR TERRAFORM_VERSION)
+        optional_keys=(USERNAME GITHUB_REPO_NAME TERRAFORM_OUTPUT_DIR TERRAFORM_VERSION)
+
+        # REPO_ADMIN_TOKEN and GENESIS_API_ACCESS are left out on purpose: $GITHUB_ENV is visible to every later
+        # step of the job, third-party actions included. The steps that need one read it from the inputs.
 
         # Write every resolved key to $GITHUB_ENV (heredoc form, safe for values with special characters)
         # so later steps can read them via the `env` context.
@@ -134,11 +135,11 @@ runs:
         echo "GITHUB_REPOSITORY_OWNER_ID=${{ inputs.github_repository_owner_id }}" >> "${{ runner.temp }}/genesis.env"
 
     - name: Log in to GHCR
-      uses: docker/login-action@v4.7.0
+      uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
       with:
         registry: ghcr.io
         username: ${{ env.USERNAME }}
-        password: ${{ env.GENESIS_API_ACCESS }}
+        password: ${{ fromJSON(inputs.secrets).GENESIS_API_ACCESS || fromJSON(inputs.env_vars).GENESIS_API_ACCESS || 'someVal' }}
 
     - name: Generate Terraform files
       shell: bash
@@ -157,15 +158,18 @@ runs:
           --cfg "/workspace/${{ inputs.config_yml_file }}" \
           --output-dir "/workspace/${{ env.TERRAFORM_OUTPUT_DIR }}"
 
+        # The image is pulled: do not leave the token in Docker's config for the next steps
+        docker logout ghcr.io
+
     - name: Store generated Terraform files as an artifact
-      uses: actions/upload-artifact@v7.0.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       if: ${{ inputs.debug == 'true' }}
       with:
         name: basic-infra-terraform
         path: '${{ github.workspace }}/${{ env.TERRAFORM_OUTPUT_DIR }}'
 
     - name: Setup Terraform
-      uses: hashicorp/setup-terraform@v4.0.1
+      uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
       with:
         terraform_version: ${{ env.TERRAFORM_VERSION }}
         terraform_wrapper: false
@@ -180,7 +184,7 @@ runs:
       shell: bash
       working-directory: ${{ github.workspace }}/${{ env.TERRAFORM_OUTPUT_DIR }}
       env:
-        GITHUB_TOKEN: ${{ env.REPO_ADMIN_TOKEN }}
+        GITHUB_TOKEN: ${{ fromJSON(inputs.secrets).REPO_ADMIN_TOKEN || fromJSON(inputs.env_vars).REPO_ADMIN_TOKEN }}
         GITHUB_OWNER: ${{ github.repository_owner }}
       run: terraform plan -out=tfplan
 
@@ -189,7 +193,7 @@ runs:
       working-directory: ${{ github.workspace }}/${{ env.TERRAFORM_OUTPUT_DIR }}
       if: ${{ inputs.run_terraform_apply == 'true' }}
       env:
-        GITHUB_TOKEN: ${{ env.REPO_ADMIN_TOKEN }}
+        GITHUB_TOKEN: ${{ fromJSON(inputs.secrets).REPO_ADMIN_TOKEN || fromJSON(inputs.env_vars).REPO_ADMIN_TOKEN }}
         GITHUB_OWNER: ${{ github.repository_owner }}
       run: terraform apply tfplan
 
@@ -198,7 +202,7 @@ runs:
       if: ${{ inputs.run_terraform_apply == 'true' }}
       working-directory: ${{ github.workspace }}/${{ env.TERRAFORM_OUTPUT_DIR }}
       env:
-        GH_TOKEN: ${{ env.REPO_ADMIN_TOKEN }}
+        GH_TOKEN: ${{ fromJSON(inputs.secrets).REPO_ADMIN_TOKEN || fromJSON(inputs.env_vars).REPO_ADMIN_TOKEN }}
         ENVIRONMENT: ${{ env.ENVIRONMENT }}
         REPO: ${{ env.GITHUB_REPO_NAME }}
         CURRENT_REPO: ${{ github.repository }}

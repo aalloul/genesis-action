@@ -44,3 +44,6 @@ terraform.rc
 *.pyc
 __pycache__/
 .python-version
+
+# Installed by the semantic-release action
+node_modules/
