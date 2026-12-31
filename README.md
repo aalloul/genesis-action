@@ -136,6 +136,10 @@ Runs [semantic-release](https://github.com/semantic-release/semantic-release) an
 
 The job must check out the repository with `fetch-depth: 0` and have `contents: write`.
 
+The versions of semantic-release and its plugins are locked in `semantic-release/package-lock.json`. To update them, run
+`npm install --package-lock-only --save-exact --ignore-scripts <package>@<version>` in that directory. A plugin that is not
+in its `package.json` must be installed by the calling workflow, in the repository.
+
 ### Inputs
 
 | Input | Required | Default | Description |

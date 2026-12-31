@@ -39,19 +39,17 @@ runs:
   using: composite
   steps:
     - name: Setup Node.js
-      uses: actions/setup-node@v7.1.0
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
-        node-version: '22'
+        # semantic-release 26 needs at least 26.13
+        node-version: '26.15.1'
 
     - name: Install semantic-release
       shell: bash
-      run: |
-        npm install --no-save \
-          semantic-release@24 \
-          @semantic-release/commit-analyzer@13 \
-          @semantic-release/release-notes-generator@14 \
-          @semantic-release/github@12 \
-          @semantic-release/exec@7
+      # Next to the action and not in the calling repository. `npm ci` only installs the exact versions and
+      # checksums of package-lock.json, and no package runs a script when it is installed.
+      working-directory: ${{ github.action_path }}
+      run: npm ci --ignore-scripts --no-audit --no-fund
 
     - name: Publish release and capture version
       id: release
@@ -61,6 +59,9 @@ runs:
         CONFIG_FILE: ${{ inputs.config_file }}
         DEFAULT_CONFIG_FILE: ${{ github.action_path }}/releaserc.json
         DRY_RUN: ${{ inputs.dry_run }}
+        SEMANTIC_RELEASE: ${{ github.action_path }}/node_modules/.bin/semantic-release
+        # A `config_file` can be anywhere: its plugins are looked up next to it, then here
+        NODE_PATH: ${{ github.action_path }}/node_modules
       run: |
         ARGS=(--extends "${CONFIG_FILE:-$DEFAULT_CONFIG_FILE}")
         if [ "$DRY_RUN" = "true" ]; then
@@ -71,7 +72,7 @@ runs:
             export GITHUB_REF="refs/heads/$GITHUB_HEAD_REF"
           fi
         fi
-        npx semantic-release "${ARGS[@]}"
+        "$SEMANTIC_RELEASE" "${ARGS[@]}"
 
         VERSION=$(cat .next-version 2>/dev/null || echo "")
         rm -f .next-version
