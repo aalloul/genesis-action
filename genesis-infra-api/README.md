@@ -71,7 +71,9 @@ These are the keys the action looks for inside the merged `env_vars`/`secrets` o
 | `TERRAFORM_BUCKET` | — | GCS bucket for Terraform remote state. |
 | `ORGANIZATION_NAME` | — | Full organisation name (used for display purposes). |
 | `ORGANIZATION_ID` | — | GCP organisation ID. |
-| `REPO_ADMIN_TOKEN` | — | GitHub Personal Access Token used to create/update GitHub Actions variables and secrets after apply. Required if `run_terraform_apply` is `true`. See [required PAT permissions](#required-pat-permissions) below. |
+| `GENESIS_GITHUB_APP_ID` | — | ID of your GitHub App. Required by `create-basic-infra` and `create-data-product`. See [GitHub App](#github-app). |
+| `GENESIS_GITHUB_APP_PRIVATE_KEY` | — | Private key of the App: the whole content of the `.pem` file. **Only read from `secrets`.** |
+| `REPO_ADMIN_TOKEN` | — | Deprecated, replaced by the GitHub App. Personal access token, only used when there is no App. |
 | `GENESIS_API_ACCESS` | — | **Required.** GitHub token with `packages:read` on the genesis-api image. Only used to pull it from GHCR. |
 | `USERNAME` | `github.actor` | GitHub username associated with `GENESIS_API_ACCESS`. |
 | `GITHUB_REPO_NAME` | — | Name of the repo where environment variables & secrets will be stored. If omitted, read from the Terraform output key `github_repo_name`; if that output doesn't exist either (e.g. `create-basic-infra`, which doesn't create a repo), falls back to the repo the action is running in. |
@@ -116,15 +118,20 @@ The mapping file is a JSON file with the following structure:
 
 Entries with an empty `tf_key` are skipped, so the default file is a no-op.
 
-### Required PAT permissions
+### GitHub App
 
-Variables and secrets are written using the `REPO_ADMIN_TOKEN` key, which must be a GitHub Personal Access Token with the following repository permissions on the target repository:
+`create-basic-infra` and `create-data-product` act on GitHub as an App that belongs to your organization: it creates the repositories of the data products and stores their variables. An App has nothing to host: the action exchanges its private key for tokens that last one hour, and revokes them at the end of the job.
+
+Create it in the settings of the **organization** (Developer settings, GitHub Apps), with the webhook off, installable on this account only, and these permissions:
 
 | Permission | Level |
 |------------|-------|
-| Environments | Read and write |
-| Secrets | Read and write |
-| Variables | Read and write |
+| Repository: Administration, Contents, Environments, Secrets, Variables, Workflows | Read and write |
+| Organization: Members | Read-only |
+
+Then install it on **the repository that runs Genesis only**: an App gets access to the repositories it creates, so it needs no access to the other ones. A data product repository that the App did not create has to be added to its installation.
+
+`provision-resources` does not need the App: do not store its key in the data product repositories.
 
 > Note: the built-in `GITHUB_TOKEN` cannot be used here because it does not support environment-scoped variables and secrets via the REST API.
 
@@ -136,6 +143,6 @@ The target GitHub environment (matching the `ENVIRONMENT` key) must already exis
 2. Logs in to GHCR using the `GENESIS_API_ACCESS`/`USERNAME` keys, and out once the image is pulled.
 3. Runs the `genesis-api` Docker image, which generates Terraform files from `genesis_config.yml` into `TERRAFORM_OUTPUT_DIR`.
 4. Optionally uploads the generated files as a workflow artifact (`debug: true`).
-5. Runs `terraform init`, `terraform validate`, and `terraform plan`.
+5. Runs `terraform init`, `terraform validate`, and `terraform plan`, with a token of the GitHub App.
 6. If `run_terraform_apply` is `true`, runs `terraform apply`.
 7. If `run_terraform_apply` is `true`, picks the mapping file for `action` and stores configured Terraform outputs as GitHub variables and secrets.
