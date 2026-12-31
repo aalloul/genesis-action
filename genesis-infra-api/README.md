@@ -73,7 +73,6 @@ These are the keys the action looks for inside the merged `env_vars`/`secrets` o
 | `ORGANIZATION_ID` | — | GCP organisation ID. |
 | `GENESIS_GITHUB_APP_ID` | — | ID of your GitHub App. Required by `create-basic-infra` and `create-data-product`. See [GitHub App](#github-app). |
 | `GENESIS_GITHUB_APP_PRIVATE_KEY` | — | Private key of the App: the whole content of the `.pem` file. **Only read from `secrets`.** |
-| `REPO_ADMIN_TOKEN` | — | Deprecated, replaced by the GitHub App. Personal access token, only used when there is no App. |
 | `GENESIS_API_ACCESS` | — | **Required.** GitHub token with `packages:read` on the genesis-api image. Only used to pull it from GHCR. |
 | `USERNAME` | `github.actor` | GitHub username associated with `GENESIS_API_ACCESS`. |
 | `GITHUB_REPO_NAME` | — | Name of the repo where environment variables & secrets will be stored. If omitted, read from the Terraform output key `github_repo_name`; if that output doesn't exist either (e.g. `create-basic-infra`, which doesn't create a repo), falls back to the repo the action is running in. |
@@ -130,6 +129,8 @@ Create it in the settings of the **organization** (Developer settings, GitHub Ap
 | Organization: Members | Read-only |
 
 Then install it on **the repository that runs Genesis only**: an App gets access to the repositories it creates, so it needs no access to the other ones. A data product repository that the App did not create has to be added to its installation.
+
+Store its ID as a variable and its key as a secret **of the repository**, not of an environment: dev and prod use the same App.
 
 `provision-resources` does not need the App: do not store its key in the data product repositories.
 

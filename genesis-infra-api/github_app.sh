@@ -21,6 +21,9 @@ call() {
     --write-out '\n%{http_code}' "$API$2") || fail "GitHub could not be reached ($1 $2)."
   status="${response##*$'\n'}"
   response="${response%$'\n'*}"
+  if [[ "$status" == 401 && "$2" == /app ]]; then
+    fail "GitHub refused the App's credentials: GENESIS_GITHUB_APP_PRIVATE_KEY is not a key of the App GENESIS_GITHUB_APP_ID. A value set in the GitHub environment replaces the one of the repository."
+  fi
   if [[ "$status" != 2* ]]; then
     fail "GitHub answered $status to $1 $2: $(jq -r '.message? // empty' <<< "$response" 2>/dev/null || true)"
   fi
