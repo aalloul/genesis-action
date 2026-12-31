@@ -7,9 +7,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
-  issues: write
-  pull-requests: write
+  contents: read
 
 jobs:
   validate:
@@ -37,7 +35,12 @@ jobs:
 
   release:
     name: Release
-    if: github.event_name == 'push'
+    # Not for Dependabot: it would run the new versions with a write token before anyone reviewed them
+    if: github.event_name == 'push' && github.actor != 'dependabot[bot]'
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     needs: validate
     runs-on: ubuntu-latest
     steps:

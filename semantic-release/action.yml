@@ -2,7 +2,7 @@ name: 'Genesis – Semantic Release'
 description: >
   Runs semantic-release and exposes the computed version.
   • main   → stable release: creates vX.Y.Z tag + GitHub Release.
-  • other  → pre-release: creates vX.Y.Z-rc.N tag + GitHub pre-release.
+  • other  → pre-release: creates vX.Y.Z-<branch>.N tag + GitHub pre-release.
   The calling job must check out the repository with `fetch-depth: 0` and have `contents: write`.
 
 inputs:
@@ -29,7 +29,7 @@ inputs:
 
 outputs:
   version:
-    description: 'Computed semver string (e.g. "v1.2.0" or "v1.2.0-rc.1")'
+    description: 'Computed semver string (e.g. "v1.2.0" or "v1.2.0-my-branch.1")'
     value: ${{ steps.release.outputs.version }}
   released:
     description: '"true" when a release was published, "false" otherwise (always "false" in a dry run)'

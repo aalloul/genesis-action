@@ -4,7 +4,7 @@
     "main",
     {
       "name": "**",
-      "prerelease": true
+      "prerelease": "${name.replace(/[^0-9A-Za-z-]+/g, '-')}"
     }
   ],
   "plugins": [

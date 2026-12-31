@@ -132,7 +132,9 @@ jobs:
 Runs [semantic-release](https://github.com/semantic-release/semantic-release) and exposes the computed version. Versions are derived from [Conventional Commits](https://www.conventionalcommits.org) (`feat:` → minor, `fix:` → patch, `feat!:`/`BREAKING CHANGE` → major).
 
 - `main` → stable release: `vX.Y.Z` tag + GitHub Release.
-- any other branch → pre-release: `vX.Y.Z-rc.N` tag + GitHub pre-release.
+- any other branch → pre-release: `vX.Y.Z-<branch>.N` tag + GitHub pre-release. Characters that a version cannot contain become hyphens: `feature/new_table` gives `vX.Y.Z-feature-new-table.N`.
+
+Two branches of the repository must not give the same name (`a/b` and `a-b`): semantic-release then fails on every branch.
 
 The job must check out the repository with `fetch-depth: 0` and have `contents: write`.
 
