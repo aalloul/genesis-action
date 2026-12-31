@@ -110,8 +110,9 @@ runs:
         TERRAFORM_VERSION="$(get TERRAFORM_VERSION)"; TERRAFORM_VERSION="${TERRAFORM_VERSION:-$DEFAULT_TERRAFORM_VERSION}"
         optional_keys=(USERNAME GITHUB_REPO_NAME TERRAFORM_OUTPUT_DIR TERRAFORM_VERSION)
 
-        # REPO_ADMIN_TOKEN and GENESIS_API_ACCESS are left out on purpose: $GITHUB_ENV is visible to every later
-        # step of the job, third-party actions included. The steps that need one read it from the inputs.
+        # The credentials (GENESIS_GITHUB_APP_PRIVATE_KEY, GENESIS_API_ACCESS) are left out on purpose:
+        # $GITHUB_ENV is visible to every later step of the job, third-party actions included. The steps that need one
+        # read it from the inputs.
 
         # Write every resolved key to $GITHUB_ENV (heredoc form, safe for values with special characters)
         # so later steps can read them via the `env` context.
@@ -128,11 +129,23 @@ runs:
 
         # The genesis-api container only needs the actual GCP/org configuration,
         # not the action's own plumbing (tokens, directories, versions).
-        jq -r 'del(.GENESIS_API_ACCESS, .USERNAME, .REPO_ADMIN_TOKEN, .TERRAFORM_OUTPUT_DIR, .TERRAFORM_VERSION, .GITHUB_REPO_NAME)
+        jq -r 'del(.GENESIS_API_ACCESS, .USERNAME, .GENESIS_GITHUB_APP_ID, .GENESIS_GITHUB_APP_PRIVATE_KEY, .TERRAFORM_OUTPUT_DIR, .TERRAFORM_VERSION, .GITHUB_REPO_NAME)
                | to_entries[] | "\(.key)=\(.value)"' <<< "$MERGED" > "${{ runner.temp }}/genesis.env"
         
         echo "GITHUB_REPOSITORY_OWNER=${{ inputs.github_repository_owner }}" >> "${{ runner.temp }}/genesis.env"
         echo "GITHUB_REPOSITORY_OWNER_ID=${{ inputs.github_repository_owner_id }}" >> "${{ runner.temp }}/genesis.env"
+
+    # Genesis lets the App write to the protected branch of the repositories it creates. Fails when there is no App;
+    # `provision-resources` does nothing on GitHub and has none
+    - name: Identify the GitHub App
+      if: ${{ inputs.action != 'provision-resources' }}
+      shell: bash
+      env:
+        APP_ID: ${{ fromJSON(inputs.secrets).GENESIS_GITHUB_APP_ID || fromJSON(inputs.env_vars).GENESIS_GITHUB_APP_ID }}
+        APP_PRIVATE_KEY: ${{ fromJSON(inputs.secrets).GENESIS_GITHUB_APP_PRIVATE_KEY }}
+      run: |
+        NODE_ID=$("${{ github.action_path }}/github_app.sh" node-id)
+        echo "GITHUB_APP_NODE_ID=$NODE_ID" >> "${{ runner.temp }}/genesis.env"
 
     - name: Log in to GHCR
       uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
@@ -180,11 +193,22 @@ runs:
       run: |
         terraform init && terraform validate -no-color
 
+    - name: Get a token of the GitHub App for Terraform
+      id: terraform_token
+      if: ${{ inputs.action != 'provision-resources' }}
+      shell: bash
+      env:
+        APP_ID: ${{ fromJSON(inputs.secrets).GENESIS_GITHUB_APP_ID || fromJSON(inputs.env_vars).GENESIS_GITHUB_APP_ID }}
+        APP_PRIVATE_KEY: ${{ fromJSON(inputs.secrets).GENESIS_GITHUB_APP_PRIVATE_KEY }}
+      run: |
+        TOKEN=$("${{ github.action_path }}/github_app.sh" token "${{ github.repository_owner }}")
+        echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
+
     - name: Terraform Plan
       shell: bash
       working-directory: ${{ github.workspace }}/${{ env.TERRAFORM_OUTPUT_DIR }}
       env:
-        GITHUB_TOKEN: ${{ fromJSON(inputs.secrets).REPO_ADMIN_TOKEN || fromJSON(inputs.env_vars).REPO_ADMIN_TOKEN }}
+        GITHUB_TOKEN: ${{ steps.terraform_token.outputs.token }}
         GITHUB_OWNER: ${{ github.repository_owner }}
       run: terraform plan -out=tfplan
 
@@ -193,16 +217,28 @@ runs:
       working-directory: ${{ github.workspace }}/${{ env.TERRAFORM_OUTPUT_DIR }}
       if: ${{ inputs.run_terraform_apply == 'true' }}
       env:
-        GITHUB_TOKEN: ${{ fromJSON(inputs.secrets).REPO_ADMIN_TOKEN || fromJSON(inputs.env_vars).REPO_ADMIN_TOKEN }}
+        GITHUB_TOKEN: ${{ steps.terraform_token.outputs.token }}
         GITHUB_OWNER: ${{ github.repository_owner }}
       run: terraform apply tfplan
+
+    # The first token may have expired during a long apply
+    - name: Get a token of the GitHub App for the outputs
+      id: outputs_token
+      if: ${{ inputs.action != 'provision-resources' && inputs.run_terraform_apply == 'true' }}
+      shell: bash
+      env:
+        APP_ID: ${{ fromJSON(inputs.secrets).GENESIS_GITHUB_APP_ID || fromJSON(inputs.env_vars).GENESIS_GITHUB_APP_ID }}
+        APP_PRIVATE_KEY: ${{ fromJSON(inputs.secrets).GENESIS_GITHUB_APP_PRIVATE_KEY }}
+      run: |
+        TOKEN=$("${{ github.action_path }}/github_app.sh" token "${{ github.repository_owner }}")
+        echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
 
     - name: Store Terraform outputs as GitHub variables and secrets
       shell: bash
       if: ${{ inputs.run_terraform_apply == 'true' }}
       working-directory: ${{ github.workspace }}/${{ env.TERRAFORM_OUTPUT_DIR }}
       env:
-        GH_TOKEN: ${{ fromJSON(inputs.secrets).REPO_ADMIN_TOKEN || fromJSON(inputs.env_vars).REPO_ADMIN_TOKEN }}
+        GH_TOKEN: ${{ steps.outputs_token.outputs.token }}
         ENVIRONMENT: ${{ env.ENVIRONMENT }}
         REPO: ${{ env.GITHUB_REPO_NAME }}
         CURRENT_REPO: ${{ github.repository }}
@@ -233,3 +269,21 @@ runs:
         export REPO
 
         bash "${{ github.action_path }}/store_tf_outputs.sh"
+
+    - name: Revoke the token for Terraform
+      if: ${{ always() && steps.terraform_token.outputs.token != '' }}
+      # It may have expired already, and expires within the hour anyway
+      continue-on-error: true
+      shell: bash
+      env:
+        GH_TOKEN: ${{ steps.terraform_token.outputs.token }}
+      run: '"${{ github.action_path }}/github_app.sh" revoke'
+
+    - name: Revoke the token for the outputs
+      if: ${{ always() && steps.outputs_token.outputs.token != '' }}
+      # It may have expired already, and expires within the hour anyway
+      continue-on-error: true
+      shell: bash
+      env:
+        GH_TOKEN: ${{ steps.outputs_token.outputs.token }}
+      run: '"${{ github.action_path }}/github_app.sh" revoke'
