@@ -65,12 +65,11 @@ These are the keys the action looks for inside the merged `env_vars`/`secrets` o
 | `GCP_SEED_PROJECT` | — | GCP seed project used for quota and impersonation. |
 | `GCP_SERVICE_ACCOUNT` | — | GCP service account email for Terraform operations. |
 | `GCP_WORKLOAD_IDENTITY_PROVIDER` | — | Full WIF provider resource name. |
+| `ACCESS_POLICY_ID` | — | The Id of the access policy that you created. One per environment is needed. |
 | `GITHUB_REPOSITORY_OWNER` | — | GitHub user or organisation that owns the calling repository. |
-| `VPCSC_PERIMETER_NAME` | — | Name of the VPC Service Controls perimeter to add the project to. |
 | `ENVIRONMENT` | — | Deployment environment, e.g. `dev`, `staging`, `prod`. |
 | `TERRAFORM_BUCKET` | — | GCS bucket for Terraform remote state. |
 | `ORGANIZATION_NAME` | — | Full organisation name (used for display purposes). |
-| `ORGANIZATION_ID` | — | GCP organisation ID. |
 | `GENESIS_GITHUB_APP_ID` | — | ID of your GitHub App. Required by `create-basic-infra` and `create-data-product`. See [GitHub App](#github-app). |
 | `GENESIS_GITHUB_APP_PRIVATE_KEY` | — | Private key of the App: the whole content of the `.pem` file. **Only read from `secrets`.** |
 | `GENESIS_API_ACCESS` | — | **Required.** GitHub token with `packages:read` on the genesis-api image. Only used to pull it from GHCR. |
